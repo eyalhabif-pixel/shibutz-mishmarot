@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>שיבוץ משמרות</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --line:#334155;
+    --txt:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --accent2:#0ea5e9;
+    --good:#22c55e; --warn:#f59e0b; --bad:#ef4444; --day:#fbbf24; --night:#818cf8; --extra:#f472b6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5;text-align:right;direction:rtl}
+  header{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0}
+  .tabs{display:flex;gap:6px;margin-inline-start:auto}
+  .tab{background:transparent;color:var(--muted);border:1px solid var(--line);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:14px}
+  .tab.active{background:var(--accent2);color:#031019;border-color:var(--accent2);font-weight:600}
+  main{max-width:980px;margin:0 auto;padding:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{margin:0 0 6px;font-size:16px}
+  .muted{color:var(--muted);font-size:13px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 10px;font-size:14px;font-family:inherit;text-align:right}
+  textarea{min-height:60px;resize:vertical}
+  button.btn{background:var(--accent2);color:#031019;border:none;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit}
+  button.btn:hover{background:var(--accent)}
+  button.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.btn.danger{background:var(--bad);color:#fff}
+  button.btn:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:120px}
+  .shift{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;margin:6px 0;cursor:pointer;background:var(--panel2);transition:.1s}
+  .shift:hover{border-color:var(--accent)}
+  .shift.picked{border-color:var(--accent);background:#0c2a3a}
+  .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;color:#0b1220}
+  .badge.day{background:var(--day)} .badge.night{background:var(--night)} .badge.extra{background:var(--extra)}
+  .rank-num{width:26px;height:26px;border-radius:50%;background:var(--accent2);color:#031019;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
+  .rank-num.empty{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+  .ranklist .shift{cursor:default}
+  .arrows{display:flex;flex-direction:column;gap:2px}
+  .arrows button{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:5px;width:26px;height:20px;cursor:pointer;font-size:11px;padding:0;line-height:1}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:7px 8px;text-align:right;vertical-align:top}
+  th{background:var(--panel2);color:var(--muted);font-weight:600}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px}
+  .pill.ok{background:#14532d;color:#bbf7d0} .pill.no{background:#7f1d1d;color:#fecaca}
+  .issue{padding:8px 10px;border-radius:8px;margin:6px 0;font-size:13px}
+  .issue.warn{background:#3b2f0b;border:1px solid var(--warn);color:#fde68a}
+  .issue.bad{background:#3b0f0f;border:1px solid var(--bad);color:#fecaca}
+  .issue.ok{background:#0c2f1a;border:1px solid var(--good);color:#bbf7d0}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  @media(max-width:760px){.cal{grid-template-columns:1fr}}
+  .calday{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:90px}
+  .calday h4{margin:0 0 6px;font-size:12px;color:var(--muted)}
+  .slot{font-size:12px;padding:5px 6px;border-radius:6px;margin:4px 0;border:1px solid var(--line)}
+  .slot .who{font-weight:700}
+  .slot select{padding:4px 6px;font-size:12px;margin-top:4px}
+  .hidden{display:none}
+  .notice{font-size:13px;padding:10px 12px;border-radius:8px;background:#0c2a3a;border:1px solid var(--accent2);margin-bottom:12px}
+  .statusbar{font-size:12px;color:var(--muted);margin-top:6px}
+  code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px;direction:ltr;display:inline-block}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗓️ שיבוץ משמרות</h1>
+  <div class="tabs">
+    <button class="tab active" data-tab="submit">הגשת העדפות</button>
+    <button class="tab" data-tab="admin">ניהול</button>
+  </div>
+</header>
+<main>
+  <div id="configWarning" class="notice hidden"></div>
+
+  <!-- ===================== SUBMIT VIEW ===================== -->
+  <section id="view-submit">
+    <div class="card">
+      <h2>הגשת העדפות משמרת</h2>
+      <p class="muted" id="submitWeekInfo">טוען את השבוע הפתוח…</p>
+      <label>השם שלך</label>
+      <select id="personSelect"></select>
+    </div>
+
+    <div id="submitArea" class="hidden">
+      <div class="card">
+        <h2>1. בחר/י משמרות לפי סדר העדפה</h2>
+        <p class="muted">הקש/י על משמרות מהנוחה ביותר. יש לדרג לפחות <b id="minPrefLabel">4</b>. הקש/י שוב כדי להסיר.</p>
+        <div id="availableShifts"></div>
+      </div>
+      <div class="card">
+        <h2>2. הדירוג שלך</h2>
+        <p class="muted">#1 = הנוחה ביותר. השתמש/י בחצים ▲ ▼ כדי לשנות סדר.</p>
+        <div id="rankList" class="ranklist"></div>
+        <label>הערה למשבץ (לא חובה)</label>
+        <textarea id="personNote" placeholder="לדוגמה: לא יכול/ה בימי שלישי, מעדיף/ה לילות, בחופשה ב-25/6…"></textarea>
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="submitBtn">שליחת ההעדפות שלי</button>
+          <span class="statusbar" id="submitStatus"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ADMIN VIEW ===================== -->
+  <section id="view-admin" class="hidden">
+    <div class="card" id="adminLogin">
+      <h2>כניסת מנהל</h2>
+      <label>סיסמה</label>
+      <div class="row">
+        <input type="password" id="adminPass" placeholder="סיסמת מנהל">
+        <button class="btn" id="adminLoginBtn" style="flex:0 0 auto">כניסה</button>
+      </div>
+      <p class="statusbar" id="adminLoginStatus"></p>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <div class="card">
+        <h2>השבוע לשיבוץ</h2>
+        <div class="row">
+          <div>
+            <label>תחילת השבוע (יום ראשון)</label>
+            <input type="date" id="weekStart">
+          </div>
+          <div style="flex:0 0 auto;display:flex;align-items:flex-end;gap:8px">
+            <button class="btn" id="loadWeekBtn">פתח / צור שבוע</button>
+          </div>
+        </div>
+        <p class="muted" id="deadlineInfo"></p>
+      </div>
+
+      <div id="adminWeekArea" class="hidden">
+        <div class="card">
+          <h2>משמרות נוספות / מחוץ לאתר</h2>
+          <p class="muted">הוסף/י משמרות לא סטנדרטיות (מיקום אחר, כיסוי נוסף) לשבוע זה.</p>
+          <div class="row">
+            <div><label>תאריך</label><input type="date" id="exDate"></div>
+            <div><label>כותרת</label><input type="text" id="exLabel" placeholder="לדוגמה: אתר צפון"></div>
+            <div><label>מיקום</label><input type="text" id="exLoc" placeholder="לא חובה"></div>
+            <div><label>התחלה</label><input type="time" id="exStart" value="07:00"></div>
+            <div><label>סיום</label><input type="time" id="exEnd" value="19:00"></div>
+          </div>
+          <div style="margin-top:10px"><button class="btn ghost" id="addExtraBtn">+ הוסף משמרת נוספת</button></div>
+          <div id="extraList" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <h2>הגשות <span class="muted" id="subCount"></span></h2>
+          <table id="subTable"></table>
+          <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn" id="autoAssignBtn">⚙️ שיבוץ אוטומטי והצעה</button>
+            <button class="btn ghost" id="refreshBtn">↻ רענון</button>
+            <button class="btn danger" id="clearSubsBtn">🗑 מחק את כל ההגשות</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>בדיקה חיה</h2>
+          <p class="muted">מתעדכן עם כל הגשה — לאיתור בעיות עוד לפני השיבוץ.</p>
+          <div id="liveCheck"></div>
+          <div style="margin-top:12px"><button class="btn ghost" id="previewBtn">👁 תצוגה מקדימה של בעיות (ללא שמירה)</button></div>
+          <div id="previewBox" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card hidden" id="proposalCard">
+          <h2>הצעת שיבוץ</h2>
+          <div id="issuesBox"></div>
+          <div id="calendar" class="cal" style="margin-top:12px"></div>
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn" id="approveBtn">✓ אישור השיבוץ</button>
+            <span class="statusbar" id="approveStatus"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Firebase compat SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ============================================================
+   CONFIG  — EDIT THIS SECTION  (אזור הגדרות — לעריכה)
+   ============================================================ */
+const CONFIG = {
+  // 1) Paste your Firebase web config object here (see README, step 2).
+  firebase: {
+    apiKey: "AIzaSyB18Zr2xYEkIUDpn7Krjd4lidsyH4PUhqM",
+    authDomain: "test-d882c.firebaseapp.com",
+    projectId: "test-d882c",
+    storageBucket: "test-d882c.firebasestorage.app",
+    messagingSenderId: "703895513508",
+    appId: "1:703895513508:web:8f58dfb0bc7d6873acb931",
+    measurementId: "G-9SEYPBENNB"
+  },
+  // 2) The 7 people (names exactly as you want them shown).
+  people: ["חביף", "יקר", "יפתח", "נצר", "רובין", "שמר", "אהרוני"],
+  // 3) Simple admin password (only you should know it).
+  adminPassword: "THKJCH:",
+  // 4) Standard daily shifts.
+  shifts: {
+    day:   { start: "07:00", end: "19:00", label: "יום" },
+    night: { start: "19:00", end: "07:00", label: "לילה" }
+  },
+  shiftsPerPerson: 2,      // each person must work this many per week
+  minPreferences: 4,       // each person must rank at least this many
+  maxPerPerson: 3          // allow a 3rd shift when filling gaps (auto-assign)
+};
+/* ============================================================
+   END CONFIG
+   ============================================================ */
+
+const DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
+const TYPE_HE = { day:"יום", night:"לילה", extra:"נוסף" };
+const TYPE_ABBR = { day:"י", night:"ל", extra:"נ" };
+const STATUS_HE = { collecting:"אוסף העדפות", proposed:"הוצע", approved:"אושר" };
+let db = null, LOCAL = false, ready = false;
+let state = { weekStart:null, doc:null, person:null, ranked:[] };
+
+// ---------- helpers ----------
+function isConfigured(){ return CONFIG.firebase && CONFIG.firebase.projectId; }
+function fmtDate(d){ return d.toISOString().slice(0,10); }
+function parseDate(s){ const [y,m,d]=s.split("-").map(Number); return new Date(Date.UTC(y,m-1,d)); }
+function addDays(s,n){ const d=parseDate(s); d.setUTCDate(d.getUTCDate()+n); return fmtDate(d); }
+function dayName(s){ return DAYS[parseDate(s).getUTCDay()]; }
+function prettyDate(s){ const d=parseDate(s); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth()+1}`; }
+
+// Suggested week per the rules: due Saturday evening, week starts 8 days later (Sunday).
+function suggestedWeekStart(){
+  const now = new Date();
+  const t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  let sat = new Date(t);
+  const toSat = (6 - t.getUTCDay() + 7) % 7;
+  sat.setUTCDate(sat.getUTCDate() + (toSat===0?7:toSat));
+  const start = new Date(sat); start.setUTCDate(start.getUTCDate()+8);
+  return fmtDate(start);
+}
+function deadlineFor(weekStart){ return addDays(weekStart, -8); }
+
+function buildShifts(weekStart, extras){
+  const list = [];
+  for(let i=0;i<7;i++){
+    const date = addDays(weekStart, i);
+    for(const type of ["day","night"]){
+      const s = CONFIG.shifts[type];
+      list.push({ id:`${date}_${type}`, date, type, start:s.start, end:s.end, label:s.label, location:"" });
+    }
+  }
+  (extras||[]).forEach(e=>{
+    list.push({ id:e.id, date:e.date, type:"extra", start:e.start, end:e.end, label:e.label, location:e.location||"" });
+  });
+  list.sort((a,b)=> a.date===b.date ? order(a)-order(b) : a.date.localeCompare(b.date));
+  return list;
+}
+function order(s){ return s.type==="day"?0:s.type==="night"?1:2; }
+function shiftTitle(s){
+  const base = `${prettyDate(s.date)} · ${s.start}–${s.end}`;
+  return s.type==="extra" ? `${base} · ${s.label}${s.location?` (${s.location})`:""}` : `${base} · ${s.label}`;
+}
+function shiftShort(s){ return `${dayName(s.date)} ${s.label}`; }
+function timeAgo(ms){
+  if(!ms) return "";
+  const d=new Date(ms);
+  return `${d.getHours().toString().padStart(2,"0")}:${d.getMinutes().toString().padStart(2,"0")} ${d.getDate()}/${d.getMonth()+1}`;
+}
+
+/* ============================================================
+   AUTO-ASSIGN ALGORITHM
+   ============================================================ */
+function autoAssign(shifts, submissions, people, cfg){
+  const target = cfg.shiftsPerPerson, minP = cfg.minPreferences, maxP = cfg.maxPerPerson;
+  const byId = Object.fromEntries(shifts.map(s=>[s.id,s]));
+  const assignments = {};
+  const count = Object.fromEntries(people.map(p=>[p,0]));
+  const daysUsed = Object.fromEntries(people.map(p=>[p,new Set()]));
+  const rankUsed = {};
+  const issues = [];
+
+  function conflicts(p, s){
+    if(!s) return "nil";
+    if(daysUsed[p].has(s.date)) return "same-day";
+    if(s.type==="day"){
+      const prev = addDays(s.date,-1);
+      if(assignments[`${prev}_night`]===p) return "after-night";
+    }
+    if(s.type==="night"){
+      const next = addDays(s.date,1);
+      if(assignments[`${next}_day`]===p) return "before-day";
+    }
+    return null;
+  }
+
+  const prefs = {};
+  people.forEach(p=>{
+    const sub = submissions[p];
+    prefs[p] = sub && Array.isArray(sub.ranked) ? sub.ranked.filter(id=>byId[id]) : [];
+    rankUsed[p] = [];
+  });
+
+  let progress = true;
+  while(progress){
+    progress = false;
+    const ord = [...people].sort((a,b)=>count[a]-count[b]);
+    for(const p of ord){
+      if(count[p] >= target) continue;
+      let pickedIdx=-1, pickedId=null;
+      for(let idx=0; idx<prefs[p].length; idx++){
+        const id = prefs[p][idx];
+        if(assignments[id]) continue;
+        if(rankUsed[p].includes(idx)) continue;
+        if(conflicts(p, byId[id])) continue;
+        pickedIdx=idx; pickedId=id; break;
+      }
+      if(pickedId){
+        assignments[pickedId]=p; count[p]++; daysUsed[p].add(byId[pickedId].date); rankUsed[p].push(pickedIdx);
+        progress=true;
+      }
+    }
+  }
+
+  const uncovered = shifts.filter(s=>!assignments[s.id]);
+  for(const s of uncovered){
+    const cands = people
+      .filter(p=> prefs[p].includes(s.id) && count[p]<maxP && !conflicts(p,s))
+      .sort((a,b)=>count[a]-count[b]);
+    if(cands.length){
+      const p=cands[0];
+      assignments[s.id]=p; count[p]++; daysUsed[p].add(s.date);
+      issues.push({lvl:"warn", msg:`${p} שובץ למשמרת שלישית כדי לכסות ${shiftTitle(s)} (אף אחד אחר לא דירג אותה).`});
+    }
+  }
+
+  people.forEach(p=>{
+    const sub = submissions[p];
+    if(!sub || !Array.isArray(sub.ranked) || sub.ranked.length===0){
+      issues.push({lvl:"bad", msg:`${p} לא הגיש/ה העדפות.`});
+    } else if(sub.ranked.length < minP){
+      issues.push({lvl:"warn", msg:`${p} דירג/ה רק ${sub.ranked.length} משמרות (המינימום הוא ${minP}).`});
+    }
+    if(count[p] < target && (sub && sub.ranked && sub.ranked.length)){
+      issues.push({lvl:"bad", msg:`${p} קיבל/ה רק ${count[p]} מתוך ${target} משמרות — המשמרות שדורגו נתפסו. נדרשות עוד אפשרויות או תיקון ידני.`});
+    }
+  });
+  const stillUncovered = shifts.filter(s=>!assignments[s.id]);
+  stillUncovered.forEach(s=>{
+    issues.push({lvl:"bad", msg:`אף אחד לא משובץ ל-${shiftTitle(s)}. נדרש שיבוץ ידני או אדם נוסף.`});
+  });
+  shifts.forEach(s=>{
+    if(s.type==="day"){
+      const p=assignments[s.id]; const prevNight=assignments[`${addDays(s.date,-1)}_night`];
+      if(p && p===prevNight) issues.push({lvl:"warn", msg:`${p} עובד/ת לילה ולמחרת יום (${prettyDate(s.date)}) — 24 שעות רצופות.`});
+    }
+  });
+  if(issues.length===0) issues.push({lvl:"ok", msg:"לא נמצאו בעיות. לכולם יש משמרות וכל המשמרות מכוסות. 🎉"});
+
+  return { assignments, issues, count };
+}
+
+/* ============================================================
+   STORAGE (Firebase or local test mode)
+   ============================================================ */
+function initStorage(){
+  const banner = document.getElementById("configWarning");
+  if(!isConfigured()){
+    LOCAL = true;
+    banner.classList.remove("hidden");
+    banner.innerHTML = '🧪 <b>מצב בדיקה מקומי</b> — הנתונים נשמרים רק בדפדפן הזה במכשיר הזה, ולכן הם <b>עדיין לא משותפים</b> בין האנשים. כדי לשתף עם כל השבעה, השלם/י את שלבי ה-Firebase שב-README. כל השאר עובד עכשיו: עבור/י ללשונית <b>ניהול</b> (סיסמת ברירת מחדל <code>changeme</code>) ← <b>פתח / צור שבוע</b>, ואז ללשונית <b>הגשת העדפות</b>.';
+  } else {
+    firebase.initializeApp(CONFIG.firebase);
+    db = firebase.firestore();
+  }
+  ready = true;
+}
+async function getMetaCurrent(){
+  if(LOCAL) return localStorage.getItem("shift_meta_current");
+  const d = await db.collection("meta").doc("current").get();
+  return d.exists ? d.data().weekStart : null;
+}
+async function setMetaCurrent(ws){
+  if(LOCAL){ localStorage.setItem("shift_meta_current", ws); return; }
+  await db.collection("meta").doc("current").set({weekStart:ws});
+}
+async function getWeek(ws){
+  if(LOCAL){ const s=localStorage.getItem("shift_week_"+ws); return s?JSON.parse(s):null; }
+  const d = await db.collection("weeks").doc(ws).get();
+  return d.exists ? d.data() : null;
+}
+async function saveWeek(ws, data){
+  if(LOCAL){ const cur=(await getWeek(ws))||{}; localStorage.setItem("shift_week_"+ws, JSON.stringify({...cur, ...data})); return; }
+  await db.collection("weeks").doc(ws).set(data, {merge:true});
+}
+async function saveSubmission(ws, person, data){
+  if(LOCAL){
+    const cur=(await getWeek(ws))||{weekStart:ws,status:"collecting",extraShifts:[],submissions:{},assignments:{}};
+    cur.submissions=cur.submissions||{}; cur.submissions[person]=data;
+    localStorage.setItem("shift_week_"+ws, JSON.stringify(cur)); return;
+  }
+  await db.collection("weeks").doc(ws).set({submissions:{[person]:data}}, {merge:true});
+}
+
+/* ============================================================
+   UI — TABS
+   ============================================================ */
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById("view-submit").classList.toggle("hidden", t.dataset.tab!=="submit");
+    document.getElementById("view-admin").classList.toggle("hidden", t.dataset.tab!=="admin");
+    if(t.dataset.tab==="submit") loadSubmitView();
+  };
+});
+
+/* ============================================================
+   UI — SUBMIT VIEW
+   ============================================================ */
+async function loadSubmitView(){
+  if(!ready) return;
+  const sel = document.getElementById("personSelect");
+  sel.innerHTML = `<option value="">— בחר/י את שמך —</option>` +
+    CONFIG.people.map(p=>`<option>${p}</option>`).join("");
+  document.getElementById("minPrefLabel").textContent = CONFIG.minPreferences;
+
+  let ws = await getMetaCurrent();
+  if(!ws){
+    ws = suggestedWeekStart();
+    await setMetaCurrent(ws);
+  }
+  state.weekStart = ws;
+  state.doc = await getWeek(ws);
+  if(!state.doc){
+    state.doc = { weekStart:ws, status:"collecting", extraShifts:[], submissions:{}, assignments:{} };
+    await saveWeek(ws, state.doc);
+  }
+  const dl = deadlineFor(ws);
+  const st = state.doc.status||"collecting";
+  document.getElementById("submitWeekInfo").innerHTML =
+    `שבוע פתוח: <b>${prettyDate(ws)} – ${prettyDate(addDays(ws,6))}</b>. ` +
+    `יש להגיש עד <b>${prettyDate(dl)} בערב</b>. סטטוס: <span class="pill ${st==='collecting'?'ok':'no'}">${STATUS_HE[st]||st}</span>`;
+}
+
+document.getElementById("personSelect").onchange = function(){
+  state.person = this.value || null;
+  const area = document.getElementById("submitArea");
+  if(!state.person){ area.classList.add("hidden"); return; }
+  area.classList.remove("hidden");
+  const sub = (state.doc && state.doc.submissions||{})[state.person];
+  state.ranked = sub && Array.isArray(sub.ranked) ? sub.ranked.slice() : [];
+  document.getElementById("personNote").value = sub && sub.note ? sub.note : "";
+  renderSubmit();
+};
+
+function renderSubmit(){
+  const shifts = buildShifts(state.weekStart, state.doc.extraShifts);
+  const avail = document.getElementById("availableShifts");
+  avail.innerHTML = shifts.map(s=>{
+    const idx = state.ranked.indexOf(s.id);
+    const picked = idx>=0;
+    return `<div class="shift ${picked?'picked':''}" data-id="${s.id}">
+      <span class="rank-num ${picked?'':'empty'}">${picked?idx+1:''}</span>
+      <span class="badge ${s.type}">${TYPE_HE[s.type]}</span>
+      <span>${shiftTitle(s)}</span>
+    </div>`;
+  }).join("");
+  avail.querySelectorAll(".shift").forEach(el=>{
+    el.onclick=()=>{
+      const id=el.dataset.id; const i=state.ranked.indexOf(id);
+      if(i>=0) state.ranked.splice(i,1); else state.ranked.push(id);
+      renderSubmit();
+    };
+  });
+
+  const rl=document.getElementById("rankList");
+  const byId=Object.fromEntries(shifts.map(s=>[s.id,s]));
+  rl.innerHTML = state.ranked.length ? state.ranked.map((id,i)=>{
+    const s=byId[id]; if(!s) return "";
+    return `<div class="shift">
+      <span class="rank-num">${i+1}</span>
+      <span class="badge ${s.type}">${TYPE_HE[s.type]}</span>
+      <span style="flex:1">${shiftTitle(s)}</span>
+      <span class="arrows">
+        <button data-up="${i}" ${i===0?'disabled':''}>▲</button>
+        <button data-down="${i}" ${i===state.ranked.length-1?'disabled':''}>▼</button>
+      </span>
+    </div>`;
+  }).join("") : `<p class="muted">טרם נבחרו משמרות.</p>`;
+  rl.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.up;[state.ranked[i-1],state.ranked[i]]=[state.ranked[i],state.ranked[i-1]];renderSubmit();});
+  rl.querySelectorAll("[data-down]").forEach(b=>b.onclick=()=>{const i=+b.dataset.down;[state.ranked[i+1],state.ranked[i]]=[state.ranked[i],state.ranked[i+1]];renderSubmit();});
+
+  const enough = state.ranked.length>=CONFIG.minPreferences;
+  const btn=document.getElementById("submitBtn");
+  const collecting = (state.doc.status||"collecting")==="collecting";
+  btn.disabled = !enough || !collecting;
+  document.getElementById("submitStatus").textContent =
+    !collecting ? "השבוע סגור להגשות." :
+    enough ? "" : `יש לדרג לפחות ${CONFIG.minPreferences} (דירגת ${state.ranked.length}).`;
+}
+
+document.getElementById("submitBtn").onclick = async function(){
+  this.disabled=true;
+  const note=document.getElementById("personNote").value.trim();
+  await saveSubmission(state.weekStart, state.person, { ranked:state.ranked, note, submittedAt:Date.now() });
+  state.doc = await getWeek(state.weekStart);
+  document.getElementById("submitStatus").textContent = "✓ נשמר! ניתן לערוך ולשלוח שוב עד למועד האחרון.";
+  this.disabled=false;
+};
+
+/* ============================================================
+   UI — ADMIN VIEW
+   ============================================================ */
+document.getElementById("adminLoginBtn").onclick = ()=>{
+  const ok = document.getElementById("adminPass").value === CONFIG.adminPassword;
+  document.getElementById("adminLoginStatus").textContent = ok ? "" : "סיסמה שגויה.";
+  if(ok){
+    document.getElementById("adminLogin").classList.add("hidden");
+    document.getElementById("adminPanel").classList.remove("hidden");
+    document.getElementById("weekStart").value = suggestedWeekStart();
+    updateDeadlineInfo();
+  }
+};
+document.getElementById("weekStart").onchange = updateDeadlineInfo;
+function updateDeadlineInfo(){
+  const ws=document.getElementById("weekStart").value; if(!ws) return;
+  if(parseDate(ws).getUTCDay()!==0){
+    document.getElementById("deadlineInfo").innerHTML = `⚠️ <b>${prettyDate(ws)}</b> אינו יום ראשון. השבוע הוא ראשון–שבת — יש לבחור יום ראשון.`;
+    return;
+  }
+  document.getElementById("deadlineInfo").innerHTML =
+    `שבוע ${prettyDate(ws)} – ${prettyDate(addDays(ws,6))}. מועד אחרון להגשה: <b>${prettyDate(deadlineFor(ws))} בערב</b>.`;
+}
+
+document.getElementById("loadWeekBtn").onclick = async ()=>{
+  const ws=document.getElementById("weekStart").value;
+  if(!ws || parseDate(ws).getUTCDay()!==0){ alert("יש לבחור יום ראשון כתחילת השבוע."); return; }
+  state.weekStart=ws;
+  state.doc = await getWeek(ws);
+  if(!state.doc){
+    state.doc = { weekStart:ws, status:"collecting", extraShifts:[], submissions:{}, assignments:{} };
+    await saveWeek(ws, state.doc);
+  }
+  await setMetaCurrent(ws);
+  document.getElementById("adminWeekArea").classList.remove("hidden");
+  renderAdmin();
+  if(!LOCAL){
+    if(window._unsub) window._unsub();
+    window._unsub = db.collection("weeks").doc(ws).onSnapshot(d=>{
+      if(d.exists){ state.doc=d.data(); renderMonitor(); }
+    });
+  }
+};
+
+document.getElementById("addExtraBtn").onclick = async ()=>{
+  const date=document.getElementById("exDate").value;
+  const label=document.getElementById("exLabel").value.trim();
+  if(!date||!label){ alert("משמרת נוספת דורשת תאריך וכותרת."); return; }
+  const e={ id:`extra_${date}_${Date.now()}`, date, label,
+    location:document.getElementById("exLoc").value.trim(),
+    start:document.getElementById("exStart").value, end:document.getElementById("exEnd").value };
+  state.doc.extraShifts=[...(state.doc.extraShifts||[]), e];
+  await saveWeek(state.weekStart,{extraShifts:state.doc.extraShifts});
+  document.getElementById("exLabel").value=""; document.getElementById("exLoc").value="";
+  renderAdmin();
+};
+
+document.getElementById("refreshBtn").onclick = async ()=>{ state.doc=await getWeek(state.weekStart); renderAdmin(); };
+
+document.getElementById("clearSubsBtn").onclick = async ()=>{
+  if(!confirm("למחוק את כל ההגשות לשבוע זה?\nפעולה זו גם מסירה כל שיבוץ מוצע ואינה ניתנת לביטול.")) return;
+  if(LOCAL){
+    const cur=(await getWeek(state.weekStart))||{};
+    cur.submissions={}; cur.assignments={}; cur.issues=[]; cur.status="collecting";
+    localStorage.setItem("shift_week_"+state.weekStart, JSON.stringify(cur));
+  } else {
+    await db.collection("weeks").doc(state.weekStart).update({submissions:{}, assignments:{}, issues:[], status:"collecting"});
+  }
+  state.doc = await getWeek(state.weekStart);
+  document.getElementById("previewBox").innerHTML="";
+  renderAdmin();
+};
+
+function renderAdmin(){
+  const el=document.getElementById("extraList");
+  const ex=state.doc.extraShifts||[];
+  el.innerHTML = ex.length ? ex.map(e=>`<div class="shift" style="cursor:default">
+      <span class="badge extra">נוסף</span>
+      <span style="flex:1">${shiftTitle(e)}</span>
+      <button class="btn danger" style="flex:0 0 auto;padding:5px 10px" data-del="${e.id}">הסר</button>
+    </div>`).join("") : `<p class="muted">לא נוספו משמרות.</p>`;
+  el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async ()=>{
+    state.doc.extraShifts=ex.filter(x=>x.id!==b.dataset.del);
+    await saveWeek(state.weekStart,{extraShifts:state.doc.extraShifts});
+    renderAdmin();
+  });
+
+  renderMonitor();
+
+  if(state.doc.assignments && Object.keys(state.doc.assignments).length){
+    renderProposal();
+    document.getElementById("proposalCard").classList.remove("hidden");
+  } else {
+    document.getElementById("proposalCard").classList.add("hidden");
+  }
+}
+
+function renderMonitor(){
+  const subs=state.doc.submissions||{};
+  const shifts=buildShifts(state.weekStart, state.doc.extraShifts);
+  const byId=Object.fromEntries(shifts.map(s=>[s.id,s]));
+
+  const submitted=CONFIG.people.filter(p=>subs[p]&&subs[p].ranked&&subs[p].ranked.length>=CONFIG.minPreferences).length;
+  document.getElementById("subCount").textContent = `(${submitted}/${CONFIG.people.length} הושלמו)`;
+
+  document.getElementById("subTable").innerHTML =
+    `<tr><th>שם</th><th>סטטוס</th><th>מס׳</th><th>הוגש</th><th>הדירוג (מהנוח ביותר)</th><th>הערה</th></tr>` +
+    CONFIG.people.map(p=>{
+      const s=subs[p];
+      const n = s&&s.ranked ? s.ranked.length : 0;
+      const ok = n>=CONFIG.minPreferences;
+      const status = ok?`<span class="pill ok">הוגש</span>` : n?`<span class="pill no">מעט מדי</span>` : `<span class="pill no">חסר</span>`;
+      const ranking = n ? s.ranked.map((id,i)=>`${i+1}.${byId[id]?shiftShort(byId[id]):'?'}`).join(", ") : `<span class="muted">—</span>`;
+      return `<tr><td><b>${p}</b></td><td>${status}</td><td>${n}</td><td class="muted">${s?timeAgo(s.submittedAt):''}</td><td style="font-size:12px">${ranking}</td><td>${s&&s.note?s.note:''}</td></tr>`;
+    }).join("");
+
+  renderLiveCheck(shifts, subs);
+}
+
+function renderLiveCheck(shifts, subs){
+  const box=document.getElementById("liveCheck");
+  const out=[];
+  const missing=CONFIG.people.filter(p=>!subs[p]||!subs[p].ranked||subs[p].ranked.length===0);
+  const tooFew=CONFIG.people.filter(p=>subs[p]&&subs[p].ranked&&subs[p].ranked.length>0&&subs[p].ranked.length<CONFIG.minPreferences);
+
+  if(missing.length) out.push({lvl:"bad", msg:`טרם הגישו: <b>${missing.join(", ")}</b>.`});
+  if(tooFew.length) out.push({lvl:"warn", msg:`דירגו פחות מ-${CONFIG.minPreferences}: ${tooFew.map(p=>`${p} (${subs[p].ranked.length})`).join(", ")}.`});
+
+  const demand={};
+  shifts.forEach(s=>demand[s.id]=0);
+  Object.values(subs).forEach(s=>{ (s&&s.ranked||[]).forEach(id=>{ if(id in demand) demand[id]++; }); });
+  const zero=shifts.filter(s=>demand[s.id]===0);
+  const one=shifts.filter(s=>demand[s.id]===1);
+  if(zero.length) out.push({lvl:"bad", msg:`אף אחד עדיין לא דירג (סיכון לחוסר כיסוי): ${zero.map(shiftShort).join(", ")}.`});
+  if(one.length) out.push({lvl:"warn", msg:`רק אדם אחד דירג (שביר): ${one.map(shiftShort).join(", ")}.`});
+
+  if(!out.length) out.push({lvl:"ok", msg:"כולם הגישו מספיק העדפות ולכל משמרת יש מתעניינים. נראה טוב."});
+
+  const heat = `<table style="margin-top:10px"><tr><th>משמרת</th><th>כמה דירגו אותה</th></tr>` +
+    shifts.map(s=>{
+      const d=demand[s.id];
+      const cls = d===0?'no':d===1?'no':'ok';
+      return `<tr><td>${shiftTitle(s)}</td><td><span class="pill ${cls}">${d}</span></td></tr>`;
+    }).join("") + `</table>`;
+
+  box.innerHTML = out.map(i=>`<div class="issue ${i.lvl}">${i.lvl==='bad'?'⛔':i.lvl==='warn'?'⚠️':'✓'} ${i.msg}</div>`).join("") + heat;
+}
+
+document.getElementById("previewBtn").onclick = ()=>{
+  const shifts=buildShifts(state.weekStart, state.doc.extraShifts);
+  const res=autoAssign(shifts, state.doc.submissions||{}, CONFIG.people, CONFIG);
+  const box=document.getElementById("previewBox");
+  box.innerHTML = `<p class="muted">אם תשבץ/י עכשיו, תקבל/י:</p>` +
+    res.issues.map(i=>`<div class="issue ${i.lvl}">${i.lvl==='bad'?'⛔':i.lvl==='warn'?'⚠️':'✓'} ${i.msg}</div>`).join("");
+};
+
+document.getElementById("autoAssignBtn").onclick = async ()=>{
+  const shifts=buildShifts(state.weekStart, state.doc.extraShifts);
+  const res=autoAssign(shifts, state.doc.submissions||{}, CONFIG.people, CONFIG);
+  state.doc.assignments=res.assignments; state.doc.issues=res.issues; state.doc.status="proposed";
+  await saveWeek(state.weekStart,{assignments:res.assignments, issues:res.issues, status:"proposed"});
+  renderAdmin();
+  document.getElementById("proposalCard").scrollIntoView({behavior:"smooth"});
+};
+
+function renderProposal(){
+  const shifts=buildShifts(state.weekStart, state.doc.extraShifts);
+  const a=state.doc.assignments||{};
+  const live=recomputeIssues(shifts,a);
+  document.getElementById("issuesBox").innerHTML =
+    (live.length?live:[{lvl:"ok",msg:"אין בעיות."}]).map(i=>`<div class="issue ${i.lvl}">${i.lvl==='bad'?'⛔':i.lvl==='warn'?'⚠️':'✓'} ${i.msg}</div>`).join("");
+
+  const cal=document.getElementById("calendar");
+  const dates=[...new Set(shifts.map(s=>s.date))].sort();
+  cal.innerHTML=dates.map(date=>{
+    const dayShifts=shifts.filter(s=>s.date===date);
+    return `<div class="calday"><h4>${prettyDate(date)}</h4>${dayShifts.map(s=>{
+      const who=a[s.id];
+      return `<div class="slot" style="border-color:var(--${s.type})">
+        <div><span class="badge ${s.type}" style="font-size:10px">${TYPE_ABBR[s.type]}</span> ${s.start}–${s.end}${s.type==='extra'?' '+s.label:''}</div>
+        <div class="who">${who||'<span style="color:var(--bad)">— לא משובץ —</span>'}</div>
+        <select data-shift="${s.id}">
+          <option value="">— לא משובץ —</option>
+          ${CONFIG.people.map(p=>`<option ${p===who?'selected':''}>${p}</option>`).join("")}
+        </select>
+      </div>`;
+    }).join("")}</div>`;
+  }).join("");
+  cal.querySelectorAll("select[data-shift]").forEach(sel=>{
+    sel.onchange=async ()=>{
+      const id=sel.dataset.shift;
+      if(sel.value) state.doc.assignments[id]=sel.value; else delete state.doc.assignments[id];
+      await saveWeek(state.weekStart,{assignments:state.doc.assignments});
+      renderProposal();
+    };
+  });
+}
+
+function recomputeIssues(shifts,a){
+  const issues=[]; const count={}; CONFIG.people.forEach(p=>count[p]=0);
+  const byPersonDay={};
+  shifts.forEach(s=>{ const p=a[s.id]; if(p){ count[p]++; (byPersonDay[p]=byPersonDay[p]||{}); byPersonDay[p][s.date]=(byPersonDay[p][s.date]||0)+1; } });
+  shifts.forEach(s=>{ if(!a[s.id]) issues.push({lvl:"bad",msg:`לא משובץ: ${shiftTitle(s)}.`}); });
+  CONFIG.people.forEach(p=>{
+    if(count[p]<CONFIG.shiftsPerPerson) issues.push({lvl:"warn",msg:`ל-${p} יש ${count[p]} מתוך ${CONFIG.shiftsPerPerson} משמרות.`});
+    if(count[p]>CONFIG.shiftsPerPerson) issues.push({lvl:"warn",msg:`ל-${p} יש ${count[p]} משמרות (יותר מ-${CONFIG.shiftsPerPerson}).`});
+    for(const d in (byPersonDay[p]||{})) if(byPersonDay[p][d]>1) issues.push({lvl:"bad",msg:`${p} משובץ/ת לשתי משמרות ב-${prettyDate(d)}.`});
+  });
+  shifts.forEach(s=>{ if(s.type==="day"){ const p=a[s.id]; if(p && a[`${addDays(s.date,-1)}_night`]===p) issues.push({lvl:"warn",msg:`${p}: לילה ואז יום ב-${prettyDate(s.date)} (24 שעות רצופות).`}); }});
+  return issues;
+}
+
+document.getElementById("approveBtn").onclick = async ()=>{
+  await saveWeek(state.weekStart,{status:"approved"});
+  state.doc.status="approved";
+  document.getElementById("approveStatus").textContent="✓ השיבוץ אושר ופורסם.";
+};
+
+// ---------- boot ----------
+initStorage();
+loadSubmitView();
+</script>
+</body>
+</html>
