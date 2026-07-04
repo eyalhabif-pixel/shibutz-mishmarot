@@ -510,8 +510,9 @@ document.getElementById("submitBtn").onclick = async function(){
 /* ============================================================
    UI — ADMIN VIEW
    ============================================================ */
-document.getElementById("adminLoginBtn").onclick = ()=>{
-  const ok = document.getElementById("adminPass").value === CONFIG.adminPassword;
+function adminLogin(){
+  const norm = s => (s||"").trim().toLowerCase();
+  const ok = norm(document.getElementById("adminPass").value) === norm(CONFIG.adminPassword);
   document.getElementById("adminLoginStatus").textContent = ok ? "" : "סיסמה שגויה.";
   if(ok){
     document.getElementById("adminLogin").classList.add("hidden");
@@ -519,7 +520,9 @@ document.getElementById("adminLoginBtn").onclick = ()=>{
     document.getElementById("weekStart").value = suggestedWeekStart();
     updateDeadlineInfo();
   }
-};
+}
+document.getElementById("adminLoginBtn").onclick = adminLogin;
+document.getElementById("adminPass").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); adminLogin(); } });
 document.getElementById("weekStart").onchange = updateDeadlineInfo;
 function updateDeadlineInfo(){
   const ws=document.getElementById("weekStart").value; if(!ws) return;
